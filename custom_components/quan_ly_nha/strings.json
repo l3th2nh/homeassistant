@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Quản lý nhà",
+        "description": "Thêm panel \"Nhà tôi\" để tạo phòng và bật/tắt thiết bị theo từng phòng."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Đã cấu hình rồi."
+    }
+  }
+}
