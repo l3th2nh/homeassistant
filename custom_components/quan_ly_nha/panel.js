@@ -349,8 +349,21 @@ class NhaToiPanel extends HTMLElement {
 
   // ---------- control ----------
   _toggle(dev) {
-    if (!this._st(dev.entity)) return;
+    const s = this._st(dev.entity);
+    if (!s) return;
     const on = this._isOn(dev);
+    // Điều hòa (nhất là AC hồng ngoại): bắn đúng mã hvac_mode đầy đủ ổn định hơn
+    // homeassistant.turn_on/off chung chung -> giống cách HA gốc gửi lệnh.
+    if (dev.type === "climate") {
+      if (on) {
+        this._hass.callService("climate", "set_hvac_mode", { entity_id: dev.entity, hvac_mode: "off" });
+      } else {
+        const modes = (s.attributes && s.attributes.hvac_modes) || [];
+        const onMode = modes.find((m) => m && m !== "off") || "cool";
+        this._hass.callService("climate", "set_hvac_mode", { entity_id: dev.entity, hvac_mode: onMode });
+      }
+      return;
+    }
     this._hass.callService("homeassistant", on ? "turn_off" : "turn_on", { entity_id: dev.entity });
   }
   _setFan(dev, pct) {
