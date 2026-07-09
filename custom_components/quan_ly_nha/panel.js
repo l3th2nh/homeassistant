@@ -168,6 +168,36 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .brow .brow-del{flex:none;width:34px;height:34px;padding:0;border-radius:9px;border:1px solid var(--line-strong);
   background:var(--panel);color:var(--danger);cursor:pointer;font-size:13px}
 .brow .brow-del:hover{background:var(--panel-2)}
+.brow .brow-entity.ent-choose{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;
+  padding:7px 10px;height:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;color:var(--text);cursor:pointer;overflow:hidden}
+.ent-choose .ec-name{font-size:13px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent-choose .ec-id{font-family:var(--mono);font-size:10px;color:var(--faint);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent-choose.empty .ec-name{color:var(--faint)}
+.ent-choose:hover{border-color:var(--c-fan)}
+.ent-modal{width:100%;max-width:560px;height:86vh;background:var(--bg-2);border:1px solid var(--line-strong);border-radius:20px;
+  box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;animation:pop .22s ease}
+.ent-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 12px}
+.ent-head h3{margin:0;font-size:18px;font-weight:600}
+.ent-close{width:34px;height:34px;border-radius:9px;border:1px solid var(--line-strong);background:var(--panel);color:var(--muted);cursor:pointer;font-size:13px}
+.ent-close:hover{color:var(--text)}
+.ent-search{margin:0 20px 10px;padding:12px 13px;border-radius:11px;background:var(--panel);border:1px solid var(--line-strong);
+  color:var(--text);font-size:14.5px;font-family:inherit;outline:none}
+.ent-search:focus{border-color:var(--c-fan)}
+.ent-allrow{display:flex;align-items:center;gap:8px;margin:0 20px 12px;font-size:12.5px;color:var(--muted);cursor:pointer;user-select:none}
+.ent-allrow input{width:16px;height:16px;accent-color:var(--c-fan)}
+.ent-list{flex:1;overflow-y:auto;padding:2px 12px 14px}
+.ent-list::-webkit-scrollbar{width:8px}
+.ent-list::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:8px}
+.ent-item{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;cursor:pointer;border:1px solid transparent;transition:.14s}
+.ent-item:hover{background:var(--panel)}
+.ent-item.sel{border-color:var(--c-fan);background:color-mix(in srgb,var(--c-fan) 12%,transparent)}
+.ent-item .radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);flex:none;position:relative;transition:.15s}
+.ent-item.sel .radio{border-color:var(--c-fan)}
+.ent-item.sel .radio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--c-fan)}
+.ent-item .ei-meta{min-width:0;flex:1}
+.ent-item .ei-name{font-size:14.5px;font-weight:500;word-break:break-word}
+.ent-item .ei-id{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:2px;word-break:break-all}
+.ent-empty{text-align:center;color:var(--faint);padding:44px 20px;font-size:14px;line-height:1.6}
 .modal{max-height:88vh;overflow:auto}
 @media (max-width:560px){.wrap{padding:12px 12px 70px}.grid{grid-template-columns:1fr}}
 </style>`;
@@ -272,7 +302,13 @@ class NhaToiPanel extends HTMLElement {
       <button class="del-link" id="devDel" style="display:none">Xóa thiết bị này</button>
       <div class="modal-actions"><button class="btn ghost" data-close>Hủy</button><button class="btn primary" id="devSave">Lưu</button></div>
     </div></div>
-    <div class="sheet" id="sheet"></div>`;
+    <div class="sheet" id="sheet"></div>
+    <div class="scrim ent-scrim" id="entPicker"><div class="ent-modal">
+      <div class="ent-head"><h3>Chọn thực thể (Tuya)</h3><button class="ent-close" data-close type="button">✕</button></div>
+      <input class="ent-search" id="entSearch" placeholder="Tìm theo tên hoặc id..." autocomplete="off">
+      <label class="ent-allrow"><input type="checkbox" id="entAll"> Hiện tất cả thực thể (không chỉ Tuya)</label>
+      <div class="ent-list" id="entPickerList"></div>
+    </div></div>`;
   }
 
   _wire() {
@@ -296,6 +332,8 @@ class NhaToiPanel extends HTMLElement {
     );
     this.$("#devSave").addEventListener("click", () => this._saveDev());
     this.$("#btnAdd").addEventListener("click", () => this._addBtnRow());
+    this.$("#entSearch").addEventListener("input", () => this._renderEntList());
+    this.$("#entAll").addEventListener("change", () => this._renderEntList());
     this.$("#devDel").addEventListener("click", () => this._delDev());
     // close sheet on outside click
     this.shadowRoot.addEventListener("click", (e) => {
@@ -745,37 +783,83 @@ class NhaToiPanel extends HTMLElement {
     const list = this.$("#btnList");
     list.innerHTML = "";
     if (!this._devCtx.buttons.length) this._devCtx.buttons.push({ id: this._rid(), label: "", entity: "" });
-    const ents = this._allEntities();
-    this._devCtx.buttons.forEach((b) => list.appendChild(this._btnRow(b, ents)));
+    this._devCtx.buttons.forEach((b) => list.appendChild(this._btnRow(b)));
   }
   _addBtnRow() {
     if (this._devCtx.type !== "fan") return;
     const b = { id: this._rid(), label: "", entity: "" };
     this._devCtx.buttons.push(b);
-    this.$("#btnList").appendChild(this._btnRow(b, this._allEntities()));
+    this.$("#btnList").appendChild(this._btnRow(b));
   }
-  _btnRow(b, ents) {
+  _btnRow(b) {
     const row = document.createElement("div");
     row.className = "brow";
-    const opts =
-      `<option value="">— Chọn thực thể —</option>` +
-      ents
-        .map(
-          (e) =>
-            `<option value="${this._esc(e)}"${e === b.entity ? " selected" : ""}>${this._esc(this._friendly(e))} (${this._esc(e)})</option>`
-        )
-        .join("");
     row.innerHTML = `
       <input class="brow-label" placeholder="Nhãn (VD: Bật, Số 1)" value="${this._esc(b.label || "")}" autocomplete="off">
-      <select class="brow-entity">${opts}</select>
+      <button class="brow-entity ent-choose" type="button"></button>
       <button class="brow-del" type="button" title="Xóa nút">✕</button>`;
+    const chooser = row.querySelector(".ent-choose");
+    this._setChooserText(chooser, b.entity);
     row.querySelector(".brow-label").addEventListener("input", (e) => (b.label = e.target.value));
-    row.querySelector(".brow-entity").addEventListener("change", (e) => (b.entity = e.target.value));
+    chooser.addEventListener("click", () => this._openEntPicker(b, chooser));
     row.querySelector(".brow-del").addEventListener("click", () => {
       this._devCtx.buttons = this._devCtx.buttons.filter((x) => x.id !== b.id);
       row.remove();
     });
     return row;
+  }
+  _setChooserText(el, entity) {
+    if (entity) {
+      el.classList.remove("empty");
+      el.innerHTML = `<span class="ec-name">${this._esc(this._friendly(entity))}</span><span class="ec-id">${this._esc(entity)}</span>`;
+    } else {
+      el.classList.add("empty");
+      el.innerHTML = `<span class="ec-name">— Chọn thực thể —</span>`;
+    }
+  }
+  // Chỉ lấy thực thể từ Tuya cloud (platform = 'tuya'); bỏ qua Matter/khác cho gọn
+  _tuyaEntities() {
+    const reg = this._hass.entities;
+    if (!reg || !Object.keys(reg).length) return this._allEntities();
+    return Object.keys(this._hass.states)
+      .filter((eid) => reg[eid] && reg[eid].platform === "tuya")
+      .sort((a, b) => this._friendly(a).localeCompare(this._friendly(b), "vi"));
+  }
+  _openEntPicker(b, chooserEl) {
+    this._entTarget = { b, chooserEl };
+    this.$("#entSearch").value = "";
+    this.$("#entAll").checked = false;
+    this._renderEntList();
+    this.$("#entPicker").classList.add("show");
+    setTimeout(() => this.$("#entSearch").focus(), 50);
+  }
+  _renderEntList() {
+    const list = this.$("#entPickerList");
+    if (!list) return;
+    const q = (this.$("#entSearch").value || "").trim().toLowerCase();
+    const all = this.$("#entAll").checked;
+    let ents = all ? this._allEntities() : this._tuyaEntities();
+    if (q) ents = ents.filter((e) => e.toLowerCase().includes(q) || this._friendly(e).toLowerCase().includes(q));
+    const cur = this._entTarget ? this._entTarget.b.entity : null;
+    list.innerHTML = "";
+    if (!ents.length) {
+      list.innerHTML = `<div class="ent-empty">Không tìm thấy thực thể${all ? "" : " Tuya"} nào.<br>Thử bật "Hiện tất cả thực thể".</div>`;
+      return;
+    }
+    ents.forEach((eid) => {
+      const it = document.createElement("div");
+      it.className = "ent-item" + (eid === cur ? " sel" : "");
+      it.innerHTML = `<span class="radio"></span><div class="ei-meta"><div class="ei-name">${this._esc(this._friendly(eid))}</div><div class="ei-id">${this._esc(eid)}</div></div>`;
+      it.addEventListener("click", () => this._pickEnt(eid));
+      list.appendChild(it);
+    });
+  }
+  _pickEnt(eid) {
+    if (this._entTarget) {
+      this._entTarget.b.entity = eid;
+      this._setChooserText(this._entTarget.chooserEl, eid);
+    }
+    this.$("#entPicker").classList.remove("show");
   }
   _fillEntities(type, selected) {
     const sel = this.$("#devEntity");
