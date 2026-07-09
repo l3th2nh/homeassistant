@@ -14,7 +14,7 @@ Bảng điều khiển thiết bị trong nhà, tự quản lý phòng — **kh�
 - **Quản lý phòng:** mỗi phòng là một tab; tạo / sửa / xóa phòng ngay trên giao diện.
 - **Quản lý thiết bị theo phòng** với 3 loại, mỗi loại có nút điều khiển riêng:
   - **Công tắc** (`switch` / `light` / `input_boolean`) → bật/tắt.
-  - **Quạt** (`fan`) → bật/tắt + thanh trượt tốc độ.
+  - **Quạt** (nhóm nút) → tự thêm/xóa các nút (Bật, Tắt, Đảo gió, Số 1...), mỗi nút gán 1 *scene*/thực thể bất kỳ trong HA — hợp với quạt điều khiển bằng hồng ngoại (IR).
   - **Điều hòa** (`climate`) → bật/tắt + thanh trượt nhiệt độ (kèm nhiệt độ hiện tại trong phòng).
 - Đặt **tên hiển thị riêng** cho từng thiết bị, gán với entity trong HA.
 - **Đồng bộ mọi nơi:** cấu hình phòng/thiết bị lưu ở máy chủ qua WebSocket

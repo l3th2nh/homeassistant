@@ -20,7 +20,7 @@ _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "quan_ly_nha"
 PANEL_URL = "/quan_ly_nha/panel.js"
-PANEL_VER = "3"  # tăng mỗi lần sửa panel để chống cache
+PANEL_VER = "4"  # tăng mỗi lần sửa panel để chống cache
 PANEL_URL_V = f"{PANEL_URL}?v={PANEL_VER}"
 PANEL_PATH = "nha-toi"
 

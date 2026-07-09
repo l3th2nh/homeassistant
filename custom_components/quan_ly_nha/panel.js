@@ -145,6 +145,23 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .sheet button:hover{background:var(--panel)}
 .sheet button.danger{color:var(--danger)}
 .sheet button svg{width:16px;height:16px}
+.btn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.rbtn{padding:11px 10px;border-radius:12px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);
+  font-size:13.5px;font-weight:500;font-family:inherit;cursor:pointer;transition:transform .1s,background .2s,border-color .2s,color .2s;
+  text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbtn:hover{border-color:var(--c-fan);color:var(--c-fan)}
+.rbtn:active,.rbtn.pressed{transform:scale(.93);background:color-mix(in srgb,var(--c-fan) 24%,var(--panel-2));border-color:var(--c-fan);color:var(--c-fan)}
+.rbtn.missing{opacity:.45;text-decoration:line-through}
+.brow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.brow input,.brow select{padding:9px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line-strong);
+  color:var(--text);font-size:13.5px;font-family:inherit;outline:none;min-width:0}
+.brow input:focus,.brow select:focus{border-color:var(--c-fan)}
+.brow .brow-label{flex:0 0 34%}
+.brow .brow-entity{flex:1}
+.brow .brow-del{flex:none;width:34px;height:34px;padding:0;border-radius:9px;border:1px solid var(--line-strong);
+  background:var(--panel);color:var(--danger);cursor:pointer;font-size:13px}
+.brow .brow-del:hover{background:var(--panel-2)}
+.modal{max-height:88vh;overflow:auto}
 @media (max-width:560px){.wrap{padding:12px 12px 70px}.grid{grid-template-columns:1fr}}
 </style>`;
 
@@ -226,7 +243,13 @@ class NhaToiPanel extends HTMLElement {
         </div>
       </div>
       <div class="field"><label>Tên hiển thị</label><input id="devName" placeholder="VD: Đèn trần, Quạt cây..." autocomplete="off"></div>
-      <div class="field"><label>Thực thể trong Home Assistant (entity)</label><select id="devEntity"></select><div class="hint" id="devHint"></div></div>
+      <div class="field" id="entityField"><label>Thực thể trong Home Assistant (entity)</label><select id="devEntity"></select><div class="hint" id="devHint"></div></div>
+      <div class="field" id="btnField" style="display:none">
+        <label>Các nút điều khiển của quạt</label>
+        <div class="hint" style="margin:0 0 10px">Mỗi nút = 1 nhãn + 1 thực thể (thường là <b>scene</b>). VD: "Bật", "Tắt", "Đảo gió", "Số 1"... Bấm nút trên thẻ để chạy.</div>
+        <div id="btnList"></div>
+        <button class="btn tiny ghost" id="btnAdd" type="button">+ Thêm nút</button>
+      </div>
       <button class="del-link" id="devDel" style="display:none">Xóa thiết bị này</button>
       <div class="modal-actions"><button class="btn ghost" data-close>Hủy</button><button class="btn primary" id="devSave">Lưu</button></div>
     </div></div>
@@ -253,6 +276,7 @@ class NhaToiPanel extends HTMLElement {
       o.addEventListener("click", () => this._selectType(o.dataset.t))
     );
     this.$("#devSave").addEventListener("click", () => this._saveDev());
+    this.$("#btnAdd").addEventListener("click", () => this._addBtnRow());
     this.$("#devDel").addEventListener("click", () => this._delDev());
     // close sheet on outside click
     this.shadowRoot.addEventListener("click", (e) => {
@@ -293,6 +317,14 @@ class NhaToiPanel extends HTMLElement {
         changed = true;
       }
       if (!r.devices) r.devices = [];
+      // Quạt nay la nhom nut bam: chuyen du lieu cu (1 entity) sang buttons
+      r.devices.forEach((d) => {
+        if (d.type === "fan" && !d.buttons) {
+          d.buttons = d.entity ? [{ id: this._rid(), label: d.name || "Bật/Tắt", entity: d.entity }] : [];
+          delete d.entity;
+          changed = true;
+        }
+      });
     });
     if (changed) this._save();
   }
@@ -318,6 +350,7 @@ class NhaToiPanel extends HTMLElement {
     return (s && s.attributes && s.attributes.friendly_name) || eid;
   }
   _isOn(dev) {
+    if (dev.type === "fan") return false; // quạt = nhóm nút bấm, không có trạng thái bật/tắt
     const s = this._st(dev.entity);
     if (!s) return false;
     if (dev.type === "climate") return s.state !== "off" && s.state !== "unavailable" && s.state !== "unknown";
@@ -340,10 +373,14 @@ class NhaToiPanel extends HTMLElement {
     return { min: a.min_temp != null ? a.min_temp : 16, max: a.max_temp != null ? a.max_temp : 30, step: a.target_temp_step || 0.5 };
   }
   _stateLine(dev) {
+    if (dev.type === "fan") {
+      const n = (dev.buttons || []).length;
+      const miss = (dev.buttons || []).filter((b) => !this._st(b.entity)).length;
+      return miss ? `${n} nút · ${miss} nút lỗi thực thể` : `${n} nút điều khiển`;
+    }
     if (!this._st(dev.entity)) return "không thấy thiết bị";
     const on = this._isOn(dev);
     if (dev.type === "climate") return on ? `Đang chạy · đặt ${this._climTarget(dev)}°C` : "Tắt";
-    if (dev.type === "fan") return on ? `Đang chạy · ${this._fanPct(dev)}%` : "Tắt";
     return on ? "Đang bật" : "Tắt";
   }
 
@@ -371,6 +408,23 @@ class NhaToiPanel extends HTMLElement {
   }
   _setTemp(dev, t) {
     this._hass.callService("climate", "set_temperature", { entity_id: dev.entity, temperature: t });
+  }
+  // Bấm 1 nút của quạt: gọi service phù hợp theo domain của thực thể (scene/button/script...)
+  _press(entity, btnEl) {
+    if (!entity || !this._st(entity)) return;
+    const dom = entity.split(".")[0];
+    let domain = "homeassistant",
+      service = "turn_on";
+    if (dom === "scene") (domain = "scene"), (service = "turn_on");
+    else if (dom === "button") (domain = "button"), (service = "press");
+    else if (dom === "input_button") (domain = "input_button"), (service = "press");
+    else if (dom === "script") (domain = "script"), (service = "turn_on");
+    else if (dom === "automation") (domain = "automation"), (service = "trigger");
+    this._hass.callService(domain, service, { entity_id: entity });
+    if (btnEl) {
+      btnEl.classList.add("pressed");
+      setTimeout(() => btnEl.classList.remove("pressed"), 260);
+    }
   }
 
   // ---------- render ----------
@@ -467,31 +521,30 @@ class NhaToiPanel extends HTMLElement {
     });
     const bottom = card.querySelector(".card-bottom");
 
+    // Quạt = nhóm nút bấm: mỗi nút gọi 1 scene/thực thể (điều khiển IR qua SmartLife scene)
+    if (dev.type === "fan") {
+      const grid = document.createElement("div");
+      grid.className = "btn-grid";
+      (dev.buttons || []).forEach((b) => {
+        const btn = document.createElement("button");
+        btn.className = "rbtn";
+        btn.type = "button";
+        btn.textContent = b.label;
+        const ok = !!this._st(b.entity);
+        if (!ok) btn.classList.add("missing");
+        btn.title = ok ? b.entity : b.entity + " (không thấy thực thể)";
+        btn.addEventListener("click", () => this._press(b.entity, btn));
+        grid.appendChild(btn);
+      });
+      bottom.appendChild(grid);
+      return card;
+    }
+
     const tr = document.createElement("div");
     tr.className = "toggle-row";
     tr.innerHTML = `<span class="lbl" data-lbl>${on ? "Bật" : "Tắt"}</span><div class="switch"><div class="knob"></div></div>`;
     tr.querySelector(".switch").addEventListener("click", () => this._toggle(dev));
     bottom.appendChild(tr);
-
-    if (dev.type === "fan") {
-      const pct = this._fanPct(dev);
-      const row = document.createElement("div");
-      row.className = "slider-row" + (on ? "" : " disabled");
-      row.innerHTML = `<div class="slider-head"><span class="k">Tốc độ</span><span class="v"><b data-sv>${pct}</b>%</span></div>
-        <input type="range" min="0" max="100" step="1" value="${pct}" style="--p:${pct}%">`;
-      const inp = row.querySelector("input"),
-        vb = row.querySelector("[data-sv]");
-      inp.addEventListener("pointerdown", () => (this._dragging = true));
-      inp.addEventListener("input", () => {
-        vb.textContent = inp.value;
-        inp.style.setProperty("--p", inp.value + "%");
-      });
-      inp.addEventListener("change", () => {
-        this._dragging = false;
-        this._setFan(dev, parseInt(inp.value, 10));
-      });
-      bottom.appendChild(row);
-    }
 
     if (dev.type === "climate") {
       const t = this._climTarget(dev),
@@ -625,7 +678,12 @@ class NhaToiPanel extends HTMLElement {
 
   // ---------- device modal ----------
   _openDev(room, dev) {
-    this._devCtx = { room, dev, type: dev ? dev.type : "switch" };
+    this._devCtx = {
+      room,
+      dev,
+      type: dev ? dev.type : "switch",
+      buttons: dev && dev.buttons ? dev.buttons.map((b) => ({ ...b })) : [],
+    };
     this.$("#devTitle").textContent = dev ? "Sửa thiết bị" : "Thêm thiết bị";
     this.$("#devName").value = dev ? dev.name : "";
     this.$("#devDel").style.display = dev ? "block" : "none";
@@ -636,7 +694,50 @@ class NhaToiPanel extends HTMLElement {
   _selectType(t) {
     this._devCtx.type = t;
     this.shadowRoot.querySelectorAll("#typePick .opt").forEach((o) => o.classList.toggle("sel", o.dataset.t === t));
-    this._fillEntities(t, this._devCtx.dev ? this._devCtx.dev.entity : null);
+    const isBtn = t === "fan";
+    this.$("#entityField").style.display = isBtn ? "none" : "block";
+    this.$("#btnField").style.display = isBtn ? "block" : "none";
+    if (isBtn) this._renderBtnRows();
+    else this._fillEntities(t, this._devCtx.dev ? this._devCtx.dev.entity : null);
+  }
+  _allEntities() {
+    return Object.keys(this._hass.states).sort((a, b) => this._friendly(a).localeCompare(this._friendly(b), "vi"));
+  }
+  _renderBtnRows() {
+    const list = this.$("#btnList");
+    list.innerHTML = "";
+    if (!this._devCtx.buttons.length) this._devCtx.buttons.push({ id: this._rid(), label: "", entity: "" });
+    const ents = this._allEntities();
+    this._devCtx.buttons.forEach((b) => list.appendChild(this._btnRow(b, ents)));
+  }
+  _addBtnRow() {
+    if (this._devCtx.type !== "fan") return;
+    const b = { id: this._rid(), label: "", entity: "" };
+    this._devCtx.buttons.push(b);
+    this.$("#btnList").appendChild(this._btnRow(b, this._allEntities()));
+  }
+  _btnRow(b, ents) {
+    const row = document.createElement("div");
+    row.className = "brow";
+    const opts =
+      `<option value="">— Chọn thực thể —</option>` +
+      ents
+        .map(
+          (e) =>
+            `<option value="${this._esc(e)}"${e === b.entity ? " selected" : ""}>${this._esc(this._friendly(e))} (${this._esc(e)})</option>`
+        )
+        .join("");
+    row.innerHTML = `
+      <input class="brow-label" placeholder="Nhãn (VD: Bật, Số 1)" value="${this._esc(b.label || "")}" autocomplete="off">
+      <select class="brow-entity">${opts}</select>
+      <button class="brow-del" type="button" title="Xóa nút">✕</button>`;
+    row.querySelector(".brow-label").addEventListener("input", (e) => (b.label = e.target.value));
+    row.querySelector(".brow-entity").addEventListener("change", (e) => (b.entity = e.target.value));
+    row.querySelector(".brow-del").addEventListener("click", () => {
+      this._devCtx.buttons = this._devCtx.buttons.filter((x) => x.id !== b.id);
+      row.remove();
+    });
+    return row;
   }
   _fillEntities(type, selected) {
     const sel = this.$("#devEntity");
@@ -667,14 +768,34 @@ class NhaToiPanel extends HTMLElement {
   }
   _saveDev() {
     const name = this.$("#devName").value.trim();
-    const entity = this.$("#devEntity").value;
     const type = this._devCtx.type;
-    if (!name || !entity) {
-      alert("Nhập tên và chọn thiết bị.");
+    if (!name) {
+      alert("Nhập tên thiết bị.");
       return;
     }
-    if (this._devCtx.dev) Object.assign(this._devCtx.dev, { name, type, entity });
-    else this._devCtx.room.devices.push({ id: this._rid(), name, type, entity });
+    if (type === "fan") {
+      const buttons = this._devCtx.buttons
+        .map((b) => ({ id: b.id || this._rid(), label: (b.label || "").trim(), entity: b.entity }))
+        .filter((b) => b.label && b.entity);
+      if (!buttons.length) {
+        alert("Thêm ít nhất 1 nút (đủ cả nhãn và thực thể).");
+        return;
+      }
+      if (this._devCtx.dev) {
+        Object.assign(this._devCtx.dev, { name, type, buttons });
+        delete this._devCtx.dev.entity;
+      } else this._devCtx.room.devices.push({ id: this._rid(), name, type, buttons });
+    } else {
+      const entity = this.$("#devEntity").value;
+      if (!entity) {
+        alert("Chọn thiết bị.");
+        return;
+      }
+      if (this._devCtx.dev) {
+        Object.assign(this._devCtx.dev, { name, type, entity });
+        delete this._devCtx.dev.buttons;
+      } else this._devCtx.room.devices.push({ id: this._rid(), name, type, entity });
+    }
     this._save();
     this._render();
     this.$("#devModal").classList.remove("show");
