@@ -510,7 +510,7 @@ class NhaToiPanel extends HTMLElement {
         <div class="dev-ic">${devIcon(dev.type)}</div>
         <div class="dev-meta">
           <div class="dev-name">${this._esc(dev.name)}</div>
-          <div class="dev-ent">${this._esc(dev.entity)}</div>
+          <div class="dev-ent">${dev.type === "fan" ? "" : this._esc(dev.entity || "")}</div>
           <div class="dev-state" data-state>${this._stateLine(dev)}</div>
         </div>
       </div>
