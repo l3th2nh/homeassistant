@@ -12,10 +12,9 @@ Bảng điều khiển thiết bị trong nhà, tự quản lý phòng — **kh�
 **Tính năng:**
 - Thêm mục **"Nhà tôi"** trên sidebar Home Assistant.
 - **Quản lý phòng:** mỗi phòng là một tab; tạo / sửa / xóa phòng ngay trên giao diện.
-- **Quản lý thiết bị theo phòng** với 3 loại, mỗi loại có nút điều khiển riêng:
+- **Quản lý thiết bị theo phòng** với 2 loại:
   - **Công tắc** (`switch` / `light` / `input_boolean`) → bật/tắt.
-  - **Quạt** (nhóm nút) → tự thêm/xóa các nút (Bật, Tắt, Đảo gió, Số 1...), mỗi nút gán 1 *scene*/thực thể bất kỳ trong HA — hợp với quạt điều khiển bằng hồng ngoại (IR).
-  - **Điều hòa** (`climate`) → bật/tắt + thanh trượt nhiệt độ (kèm nhiệt độ hiện tại trong phòng).
+  - **Nút/Remote** (nhóm nút) → tự thêm/xóa các nút (Bật, Tắt, Đảo gió, Số 1...), mỗi nút gán 1 *scene*/thực thể bất kỳ trong HA; chọn được **biểu tượng** hiển thị (Quạt / Điều hòa / Remote / Tivi / Đèn / Công tắc) — hợp với thiết bị điều khiển bằng hồng ngoại (IR) qua SmartLife scene.
 - Đặt **tên hiển thị riêng** cho từng thiết bị, gán với entity trong HA.
 - **Đồng bộ mọi nơi:** cấu hình phòng/thiết bị lưu ở máy chủ qua WebSocket
   (`quan_ly_nha/get` + `quan_ly_nha/save`) vào `.storage` → xem trên máy nào, điện thoại nào,

@@ -124,7 +124,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .field input:focus,.field select:focus{border-color:var(--c-climate)}
 .field input::placeholder{color:var(--faint)}
 .field .hint{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.45}
-.type-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.type-pick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .type-pick .opt{border:1px solid var(--line-strong);border-radius:12px;padding:13px 8px;text-align:center;cursor:pointer;transition:.18s;
   color:var(--muted);background:var(--panel);display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12.5px;font-weight:500}
 .type-pick .opt svg{width:22px;height:22px;color:var(--faint);transition:.2s}
@@ -135,6 +135,13 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .type-pick .opt.sel[data-t=fan] svg{color:var(--c-fan)}
 .type-pick .opt.sel[data-t=climate]{border-color:var(--c-climate);color:var(--c-climate)}
 .type-pick .opt.sel[data-t=climate] svg{color:var(--c-climate)}
+.icon-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.iopt{border:1px solid var(--line-strong);border-radius:12px;padding:11px 6px;text-align:center;cursor:pointer;transition:.18s;
+  color:var(--muted);background:var(--panel);display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:500}
+.iopt svg{width:22px;height:22px;color:var(--faint);transition:.2s}
+.iopt:hover{border-color:var(--line-strong);color:var(--text)}
+.iopt.sel{border-color:var(--c-fan);color:var(--c-fan)}
+.iopt.sel svg{color:var(--c-fan)}
 .modal-actions{display:flex;gap:10px;margin-top:20px}
 .modal-actions .btn{flex:1;justify-content:center}
 .del-link{background:none;border:none;color:var(--danger);font-size:13px;cursor:pointer;padding:8px 0;margin-top:2px;font-family:inherit}
@@ -174,9 +181,21 @@ const ICONS = {
   sw: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18h6M10 21h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>`,
   fan: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="1.6"/><path d="M12 10.4c0-3 .4-6.4-1.5-7.4-2.2-1.2-4 1.8-3 4.3.8 2 3 2.8 4.5 3.1zM13.6 12c3 0 6.4.4 7.4-1.5 1.2-2.2-1.8-4-4.3-3-2 .8-2.8 3-3.1 4.5zM12 13.6c0 3-.4 6.4 1.5 7.4 2.2 1.2 4-1.8 3-4.3-.8-2-3-2.8-4.5-3.1zM10.4 12c-3 0-6.4-.4-7.4 1.5-1.2 2.2 1.8 4 4.3 3 2-.8 2.8-3 3.1-4.5z"/></svg>`,
   climate: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2v20M12 6l3-3M12 6 9 3M12 18l3 3M12 18l-3 3M3.6 7l17 10M3.6 17l17-10"/></svg>`,
+  remote: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="6.5" r="1.2"/><path d="M9.5 11h5M9.5 14h5M9.5 17h5"/></svg>`,
+  tv: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>`,
+  light: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="10" r="5"/><path d="M9.5 20h5M10.5 17.5h3"/></svg>`,
 };
-function devIcon(t) {
-  return ICONS[t === "fan" ? "fan" : t === "climate" ? "climate" : "sw"];
+const DEV_ICONS = [
+  { key: "fan", label: "Quạt" },
+  { key: "climate", label: "Điều hòa" },
+  { key: "remote", label: "Remote" },
+  { key: "tv", label: "Tivi" },
+  { key: "light", label: "Đèn" },
+  { key: "sw", label: "Công tắc" },
+];
+function cardIcon(dev) {
+  const ic = dev.icon || (dev.type === "fan" ? "fan" : dev.type === "climate" ? "climate" : "sw");
+  return ICONS[ic] || ICONS.sw;
 }
 
 class NhaToiPanel extends HTMLElement {
@@ -238,11 +257,11 @@ class NhaToiPanel extends HTMLElement {
       <div class="field"><label>Loại thiết bị</label>
         <div class="type-pick" id="typePick">
           <div class="opt" data-t="switch">${ICONS.sw}Công tắc</div>
-          <div class="opt" data-t="fan">${ICONS.fan}Quạt</div>
-          <div class="opt" data-t="climate">${ICONS.climate}Điều hòa</div>
+          <div class="opt" data-t="fan">${ICONS.remote}Nút/Remote</div>
         </div>
       </div>
-      <div class="field"><label>Tên hiển thị</label><input id="devName" placeholder="VD: Đèn trần, Quạt cây..." autocomplete="off"></div>
+      <div class="field"><label>Tên hiển thị</label><input id="devName" placeholder="VD: Đèn trần, Quạt cây, Điều hòa..." autocomplete="off"></div>
+      <div class="field" id="iconField" style="display:none"><label>Biểu tượng hiển thị</label><div class="icon-pick" id="iconPick"></div></div>
       <div class="field" id="entityField"><label>Thực thể trong Home Assistant (entity)</label><select id="devEntity"></select><div class="hint" id="devHint"></div></div>
       <div class="field" id="btnField" style="display:none">
         <label>Các nút điều khiển của quạt</label>
@@ -507,7 +526,7 @@ class NhaToiPanel extends HTMLElement {
     card.innerHTML = `
       <button class="kebab" title="Tùy chọn">${ICONS.dots}</button>
       <div class="card-top">
-        <div class="dev-ic">${devIcon(dev.type)}</div>
+        <div class="dev-ic">${cardIcon(dev)}</div>
         <div class="dev-meta">
           <div class="dev-name">${this._esc(dev.name)}</div>
           <div class="dev-ent">${dev.type === "fan" ? "" : this._esc(dev.entity || "")}</div>
@@ -682,6 +701,7 @@ class NhaToiPanel extends HTMLElement {
       room,
       dev,
       type: dev ? dev.type : "switch",
+      icon: dev && dev.icon ? dev.icon : "fan",
       buttons: dev && dev.buttons ? dev.buttons.map((b) => ({ ...b })) : [],
     };
     this.$("#devTitle").textContent = dev ? "Sửa thiết bị" : "Thêm thiết bị";
@@ -697,8 +717,26 @@ class NhaToiPanel extends HTMLElement {
     const isBtn = t === "fan";
     this.$("#entityField").style.display = isBtn ? "none" : "block";
     this.$("#btnField").style.display = isBtn ? "block" : "none";
-    if (isBtn) this._renderBtnRows();
-    else this._fillEntities(t, this._devCtx.dev ? this._devCtx.dev.entity : null);
+    this.$("#iconField").style.display = isBtn ? "block" : "none";
+    if (isBtn) {
+      this._renderIconPick();
+      this._renderBtnRows();
+    } else this._fillEntities(t, this._devCtx.dev ? this._devCtx.dev.entity : null);
+  }
+  _renderIconPick() {
+    const el = this.$("#iconPick");
+    el.innerHTML = "";
+    DEV_ICONS.forEach((ic) => {
+      const o = document.createElement("div");
+      o.className = "iopt" + (ic.key === this._devCtx.icon ? " sel" : "");
+      o.dataset.ic = ic.key;
+      o.innerHTML = `${ICONS[ic.key] || ""}<span>${ic.label}</span>`;
+      o.addEventListener("click", () => {
+        this._devCtx.icon = ic.key;
+        el.querySelectorAll(".iopt").forEach((x) => x.classList.toggle("sel", x.dataset.ic === ic.key));
+      });
+      el.appendChild(o);
+    });
   }
   _allEntities() {
     return Object.keys(this._hass.states).sort((a, b) => this._friendly(a).localeCompare(this._friendly(b), "vi"));
@@ -774,6 +812,7 @@ class NhaToiPanel extends HTMLElement {
       return;
     }
     if (type === "fan") {
+      const icon = this._devCtx.icon || "fan";
       const buttons = this._devCtx.buttons
         .map((b) => ({ id: b.id || this._rid(), label: (b.label || "").trim(), entity: b.entity }))
         .filter((b) => b.label && b.entity);
@@ -782,9 +821,9 @@ class NhaToiPanel extends HTMLElement {
         return;
       }
       if (this._devCtx.dev) {
-        Object.assign(this._devCtx.dev, { name, type, buttons });
+        Object.assign(this._devCtx.dev, { name, type, icon, buttons });
         delete this._devCtx.dev.entity;
-      } else this._devCtx.room.devices.push({ id: this._rid(), name, type, buttons });
+      } else this._devCtx.room.devices.push({ id: this._rid(), name, type, icon, buttons });
     } else {
       const entity = this.$("#devEntity").value;
       if (!entity) {
